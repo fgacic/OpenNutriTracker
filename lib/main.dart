@@ -28,6 +28,7 @@ import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/logger_config.dart';
 import 'package:opennutritracker/core/utils/sentry_config.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
+import 'package:opennutritracker/core/utils/recipe_deep_link_handler.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/locale_provider.dart';
 import 'package:opennutritracker/core/utils/theme_mode_provider.dart';
@@ -240,6 +241,7 @@ class _OpenNutriTrackerAppState extends State<OpenNutriTrackerApp>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    RecipeDeepLinkHandler.instance.init();
   }
 
   @override
@@ -364,6 +366,7 @@ class _OpenNutriTrackerAppState extends State<OpenNutriTrackerApp>
     AppPalette darkPalette,
   ) {
     return MaterialApp(
+      navigatorKey: RecipeDeepLinkHandler.instance.navigatorKey,
       onGenerateTitle: (context) => S.of(context).appTitle,
       debugShowCheckedModeBanner: false,
       theme: buildAppTheme(lightPalette),
