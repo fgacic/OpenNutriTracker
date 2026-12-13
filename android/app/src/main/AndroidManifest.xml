@@ -79,6 +79,14 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <!-- Shared recipe links: opennutritracker://import?code=... -->
+            <meta-data android:name="flutter_deeplinking_enabled" android:value="false" />
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="opennutritracker" android:host="import" />
+            </intent-filter>
             <!-- Health Connect shows this activity when the user asks why the
                  app wants their exercise data (pre Android 14). -->
             <intent-filter>
