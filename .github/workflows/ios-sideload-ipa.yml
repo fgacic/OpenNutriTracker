@@ -1,0 +1,85 @@
+# Fork-only helper, not part of any upstream PR.
+# Builds an unsigned .ipa of a branch for sideloading (iloader / SideStore
+# sign it with your own Apple ID on install). Run it from the Actions tab:
+# "Build unsigned iOS IPA" → Run workflow.
+name: Build unsigned iOS IPA
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch to build
+        required: true
+        default: feat/recipe-deep-link
+      flavor:
+        description: "develop = separate test app next to the App Store one; full = replaces it"
+        required: true
+        default: develop
+        type: choice
+        options: [develop, full]
+      strip_widget:
+        description: Leave out the home-screen widget (easier to sign with a free Apple ID)
+        required: true
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  ipa:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - name: Checkout branch
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+
+      - name: Setup Flutter + cache packages
+        uses: ./.github/actions/setup-flutter-cache
+
+      # Same as upstream ios-build: SPM products need a signing identity
+      # that an unsigned build doesn't have.
+      - name: Disable Swift Package Manager
+        run: flutter config --no-enable-swift-package-manager
+
+      - name: Generate stub .env
+        uses: ./.github/actions/write-env-file
+        with:
+          sentry_dns: https://stub@sentry.io/0
+          supabase_project_url: https://stub.supabase.co
+          supabase_project_anon_key: ci-stub
+
+      - name: Install Flutter packages
+        run: flutter pub get
+
+      - name: Generate code
+        run: dart run build_runner build --delete-conflicting-outputs
+
+      - name: Pod install
+        run: .github/scripts/pod_install_with_targeted_fallback.sh
+
+      - name: Build iOS (no codesign)
+        run: flutter build ios --no-codesign --release --flavor ${{ inputs.flavor }}
+
+      - name: Package .ipa
+        run: |
+          set -euo pipefail
+          app=$(find build/ios/iphoneos -maxdepth 1 -name '*.app' -type d | head -n 1)
+          test -n "$app" || { echo "::error::No .app found in build/ios/iphoneos"; exit 1; }
+          echo "Packaging $app"
+          rm -rf ipa && mkdir -p ipa/Payload
+          cp -R "$app" ipa/Payload/
+          if [ "${{ inputs.strip_widget }}" = "true" ]; then
+            rm -rf ipa/Payload/*.app/PlugIns
+          fi
+          (cd ipa && zip -qry ../OpenNutriTracker-${{ inputs.flavor }}-unsigned.ipa Payload)
+          ls -la OpenNutriTracker-*.ipa
+
+      - name: Upload .ipa
+        uses: actions/upload-artifact@v7
+        with:
+          name: OpenNutriTracker-${{ inputs.flavor }}-unsigned-ipa
+          path: OpenNutriTracker-*.ipa
+          retention-days: 14
